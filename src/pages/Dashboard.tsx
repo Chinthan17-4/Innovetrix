@@ -16,21 +16,33 @@ const StatCard = ({ label, value, hint }: { label: string; value: string; hint: 
 );
 
 const Dashboard = () => {
+  // AuthGuard guarantees user is non-null here, but we keep the type cast safe
   const { user, gender, moods, logout } = useApp();
   const navigate = useNavigate();
-
-  if (!user) {
-    navigate("/");
-    return null;
-  }
-  if (!gender) {
-    navigate("/onboarding");
-    return null;
-  }
 
   const recent = moods.slice(-7);
   const avg = (recent.reduce((s, m) => s + m.mood, 0) / Math.max(1, recent.length)).toFixed(1);
   const trend = recent.length > 1 ? recent[recent.length - 1].mood - recent[0].mood : 0;
+
+  // Calculate real check-in streak from mood dates
+  const streak = (() => {
+    if (moods.length === 0) return 0;
+    const today = new Date();
+    let count = 0;
+    // Walk backwards through unique dates to count consecutive days
+    const uniqueDates = [...new Set(moods.map((m) => m.date))].reverse();
+    for (let i = 0; i < uniqueDates.length; i++) {
+      const expected = new Date(today);
+      expected.setDate(today.getDate() - i);
+      const expectedLabel = expected.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      if (uniqueDates[i] === expectedLabel) {
+        count++;
+      } else {
+        break;
+      }
+    }
+    return count;
+  })();
 
   const greeting = (() => {
     const h = new Date().getHours();
@@ -39,7 +51,11 @@ const Dashboard = () => {
     return "Good evening";
   })();
 
-  const handleLogout = () => { logout(); navigate("/"); };
+  // logout() is async — it calls Firebase signOut before clearing state
+  const handleLogout = async () => {
+    await logout();
+    navigate("/");
+  };
 
   return (
     <main className="relative min-h-screen pb-12">
@@ -93,7 +109,7 @@ const Dashboard = () => {
         <div className="mb-6 grid gap-4 sm:grid-cols-3">
           <StatCard label="7-day avg mood" value={`${avg}/6`} hint={trend >= 0 ? "↑ trending up" : "↓ needs care"} />
           <StatCard label="Check-ins" value={`${moods.length}`} hint="lifetime entries" />
-          <StatCard label="Streak" value="5 days" hint="keep showing up 💛" />
+          <StatCard label="Streak" value={streak > 0 ? `${streak} day${streak !== 1 ? "s" : ""}` : "Start today"} hint={streak > 0 ? "keep showing up 💛" : "log your first mood 🌱"} />
         </div>
 
         {/* Main grid */}

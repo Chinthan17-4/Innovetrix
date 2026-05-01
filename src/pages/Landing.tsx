@@ -1,19 +1,35 @@
 import { Sparkles, Shield, Heart, Brain, ArrowRight, Chrome } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/context/AppContext";
+import { auth, googleProvider } from "@/firebase/config";
+import { signInWithPopup } from "firebase/auth";
+import { useState } from "react";
 
 const Landing = () => {
   const navigate = useNavigate();
-  const { login, gender } = useApp();
+  const { gender } = useApp();
+  const [signingIn, setSigningIn] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleGoogle = () => {
-    // Simulated Google sign-in (no backend wired yet)
-    login({
-      name: "Alex Morgan",
-      email: "alex.morgan@gmail.com",
-      avatar: "https://api.dicebear.com/7.x/initials/svg?seed=Alex%20Morgan&backgroundColor=6366f1",
-    });
-    navigate(gender ? "/dashboard" : "/onboarding");
+  const handleGoogle = async () => {
+    try {
+      setSigningIn(true);
+      setError(null);
+
+      // Open the Google sign-in popup — Firebase handles everything
+      await signInWithPopup(auth, googleProvider);
+
+      // onAuthStateChanged in AppContext will set the user automatically.
+      // We just need to navigate based on whether they've picked a gender yet.
+      navigate(gender ? "/dashboard" : "/onboarding");
+    } catch (err: unknown) {
+      // User closed the popup or another error occurred
+      const message =
+        err instanceof Error ? err.message : "Sign-in failed. Please try again.";
+      setError(message);
+    } finally {
+      setSigningIn(false);
+    }
   };
 
   return (
@@ -51,15 +67,26 @@ const Landing = () => {
 
           <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
             <button
+              id="google-signin-btn"
               onClick={handleGoogle}
-              className="group inline-flex items-center gap-3 rounded-2xl bg-foreground px-5 py-3 text-sm font-medium text-background shadow-elegant transition-all hover:scale-[1.02] hover:shadow-glow"
+              disabled={signingIn}
+              className="group inline-flex items-center gap-3 rounded-2xl bg-foreground px-5 py-3 text-sm font-medium text-background shadow-elegant transition-all hover:scale-[1.02] hover:shadow-glow disabled:opacity-60 disabled:cursor-not-allowed disabled:scale-100"
             >
               <Chrome className="h-4 w-4" />
-              Continue with Google
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              {signingIn ? "Opening Google…" : "Continue with Google"}
+              {!signingIn && (
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              )}
             </button>
             <span className="text-xs text-muted-foreground">Free · No card · Anonymous</span>
           </div>
+
+          {/* Error message */}
+          {error && (
+            <p className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive">
+              {error}
+            </p>
+          )}
 
           <div className="mt-10 grid grid-cols-3 gap-4 max-w-md">
             {[

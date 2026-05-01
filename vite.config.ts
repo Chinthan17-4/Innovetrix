@@ -11,6 +11,16 @@ export default defineConfig(({ mode }) => ({
     hmr: {
       overlay: false,
     },
+    // ── API Proxy ──────────────────────────────────────────────
+    // Any request to /api/* is forwarded to the Flask backend.
+    // This means the browser always talks to localhost:8080 →
+    // no CORS headers needed at all.
+    proxy: {
+      "/api": {
+        target: "http://localhost:5000",
+        changeOrigin: true,
+      },
+    },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {
